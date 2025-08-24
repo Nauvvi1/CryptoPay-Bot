@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 require('dotenv').config();
 const { Bot, InlineKeyboard } = require('grammy');
 const express = require('express');
@@ -11,7 +10,6 @@ const pino = require('pino');
 
 const log = pino({ level: 'info', transport: { target: 'pino-pretty', options: { colorize: true } } });
 
-// ===== ENV =====
 const {
   BOT_TOKEN,
   CRYPTO_PAY_TOKEN,
@@ -27,7 +25,6 @@ if (!BOT_TOKEN) throw new Error('BOT_TOKEN is not set');
 if (!CRYPTO_PAY_TOKEN) throw new Error('CRYPTO_PAY_TOKEN is not set');
 if (!WEBHOOK_SECRET) throw new Error('WEBHOOK_SECRET is not set');
 
-// ===== Simple file DB =====
 const DB_PATH = path.join(__dirname, '..', 'data', 'db.json');
 function ensureDbFile() {
   if (!fs.existsSync(DB_PATH)) {
@@ -72,13 +69,11 @@ async function findLastOrderByUser(user_id) {
   return orders.sort((a, b) => b.created_at - a.created_at)[0] || null;
 }
 
-// ===== Crypto Pay client =====
 const cryptoPay = new CryptoPay(CRYPTO_PAY_TOKEN, {
   hostname: CRYPTO_PAY_TESTNET ? 'testnet-pay.crypt.bot' : 'pay.crypt.bot',
   protocol: 'https',
 });
 
-// ===== Bot =====
 const bot = new Bot(BOT_TOKEN);
 
 bot.command('start', async (ctx) => {
@@ -110,17 +105,16 @@ bot.callbackQuery(/asset:(TON|USDT)/, async (ctx) => {
       payload,
       allow_comments: false,
       allow_anonymous: false,
-      expires_in: 3600, // 1 hour
+      expires_in: 3600,
     });
 
-    // Save order
     await createOrder({
       id: customAlphabet('1234567890abcdef', 16)(),
       user_id: ctx.from.id,
       asset,
       amount: inv.amount,
       invoice_id: inv.invoice_id,
-      status: inv.status, // active
+      status: inv.status,
       pay_url: inv.pay_url,
       created_at: Date.now(),
     });
@@ -150,17 +144,13 @@ bot.command('status', async (ctx) => {
 
 bot.catch((err) => log.error(err, 'Bot error'));
 
-// Start long polling
 bot.start().then(() => log.info('Bot started')).catch(err => log.error(err));
 
-// ===== Web server for webhooks =====
 const app = express();
 app.use(express.json());
 
 app.get('/', (_req, res) => res.send('OK'));
 app.get('/health', (_req, res) => res.json({ ok: true }));
-
-// Crypto Pay webhook (secret path)
 app.post(`/crypto/${WEBHOOK_SECRET}`, async (req, res) => {
   try {
     const update = req.body;
@@ -170,7 +160,7 @@ app.post(`/crypto/${WEBHOOK_SECRET}`, async (req, res) => {
     }
 
     if (update.update_type === 'invoice_paid') {
-      const invoice = update.payload; // According to Crypto Pay API, payload is the invoice object
+      const invoice = update.payload;
       const invId = invoice.invoice_id;
       const userPayload = (() => {
         try { return JSON.parse(invoice.payload || '{}'); } catch { return {}; }
